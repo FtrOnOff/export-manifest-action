@@ -1,5 +1,5 @@
 name: 'FtrIO Export Toggle Manifest'
-description: 'Scan a .NET codebase for FtrIO [Toggle] usage and export a manifest of required toggle keys for use in deployment safety checks'
+description: 'Scan a .NET codebase for FtrIO [Toggle] usage and export a manifest of required toggle keys for deployment safety.'
 author: 'FtrOnOff'
 
 branding:

@@ -1,0 +1,92 @@
+name: 'FtrIO Export Toggle Manifest'
+description: 'Scan a .NET codebase for FtrIO [Toggle] usage and export a manifest of required toggle keys for use in deployment safety checks'
+author: 'FtrOnOff'
+
+branding:
+  icon: 'file-text'
+  color: 'pink'
+
+inputs:
+  source:
+    description: 'Directory to scan for .cs files containing toggle usage. Defaults to current directory.'
+    required: false
+    default: '.'
+
+  output:
+    description: 'Path to write the manifest JSON file.'
+    required: false
+    default: 'toggles.manifest.json'
+
+  upload-artifact:
+    description: 'Upload the manifest as a GitHub Actions artifact for use in downstream pipelines.'
+    required: false
+    default: 'true'
+
+  artifact-name:
+    description: 'Name of the uploaded artifact.'
+    required: false
+    default: 'toggle-manifest'
+
+  artifact-retention-days:
+    description: 'Number of days to retain the uploaded artifact.'
+    required: false
+    default: '30'
+
+  version:
+    description: 'Version of FtrIO.onetwo to install. Defaults to latest stable.'
+    required: false
+    default: ''
+
+outputs:
+  manifest-path:
+    description: 'Path to the generated manifest JSON file'
+    value: ${{ steps.export.outputs.manifest-path }}
+
+  toggle-count:
+    description: 'Number of toggle keys found in the scanned source'
+    value: ${{ steps.export.outputs.toggle-count }}
+
+  artifact-name:
+    description: 'Name of the uploaded artifact (if upload-artifact is true)'
+    value: ${{ steps.export.outputs.artifact-name }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '8.0.x'
+
+    - name: Install FtrIO.onetwo
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.version }}" ]; then
+          dotnet tool install --global FtrIO.onetwo --version ${{ inputs.version }}
+        else
+          dotnet tool install --global FtrIO.onetwo
+        fi
+
+    - name: Export toggle manifest
+      id: export
+      shell: bash
+      run: |
+        ftrio.onetwo export-manifest \
+          --source ${{ inputs.source }} \
+          --output ${{ inputs.output }}
+
+        COUNT=$(python3 -c "import json; data=json.load(open('${{ inputs.output }}')); print(len(data['toggles']))" 2>/dev/null || echo "0")
+
+        echo "manifest-path=${{ inputs.output }}" >> $GITHUB_OUTPUT
+        echo "toggle-count=$COUNT" >> $GITHUB_OUTPUT
+        echo "artifact-name=${{ inputs.artifact-name }}" >> $GITHUB_OUTPUT
+
+        echo "Toggle manifest exported to ${{ inputs.output }} ($COUNT toggles found)"
+
+    - name: Upload manifest artifact
+      if: inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.output }}
+        retention-days: ${{ inputs.artifact-retention-days }}
